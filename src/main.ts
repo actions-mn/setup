@@ -117,9 +117,11 @@ async function getMetanormaVersion(): Promise<string | null> {
       }
     });
 
-    // Parse version from output (typically "Metanorma X.Y.Z" from
-    // metanorma-cli, or "metanorma version X.Y.Z")
+    // Parse version from output (metanorma-cli prints "Metanorma::Cli X.Y.Z"
+    // alongside the core "Metanorma X.Y.Z" line; older output used
+    // "metanorma version X.Y.Z")
     const match =
+      stdout.match(/^Metanorma::Cli\s+v?(\d+\.\d+\.\d+)/im) ||
       stdout.match(/^Metanorma\s+v?(\d+\.\d+\.\d+)/im) ||
       stdout.match(/metanorma\s+version\s+v?(\d+\.\d+\.\d+)/i);
     return match ? match[1] : null;

@@ -369,11 +369,14 @@ export class IdempotencyManager {
       });
 
       // Parse version from common output formats:
-      // "Metanorma 2.2.9" (metanorma-cli)
+      // "Metanorma::Cli 1.19.6" (metanorma-cli; this is the version the
+      //   action installs and the version input refers to)
+      // "Metanorma 2.2.9" (metanorma core gem)
       // "metanorma version 1.14.3"
       // "metanorma version v1.14.3"
       // "1.14.3"
       const patterns = [
+        /^Metanorma::Cli\s+v?(\d+\.\d+\.\d+)/im,
         /^Metanorma\s+v?(\d+\.\d+\.\d+)/im,
         /metanorma\s+version\s+v?(\d+\.\d+\.\d+)/i,
         /^v?(\d+\.\d+\.\d+)$/m
