@@ -3,10 +3,11 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Version to release (e.g., 1.2.0, leave empty to use package.json version)'
+      next_version:
+        description: |
+          Next version. Values: x.y.z, major, minor, patch. Defaults to patch.
         required: false
-        type: string
+        default: 'patch'
       create_release:
         description: 'Create a GitHub Release'
         required: false
@@ -21,5 +22,5 @@ jobs:
   release:
     uses: actions-mn/shared/.github/workflows/release.yml@main
     with:
-      version: ${{ inputs.version }}
+      next_version: ${{ inputs.next_version }}
       create_release: ${{ inputs.create_release }}
