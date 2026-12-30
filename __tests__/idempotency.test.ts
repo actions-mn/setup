@@ -96,7 +96,7 @@ describe('IdempotencyManager', () => {
       vi.mocked(exec).mockImplementation(async (command, args, options) => {
         if (command === 'metanorma' && args?.[0] === '--version') {
           options?.listeners?.stdout?.(
-            Buffer.from('Metanorma 1.14.3\nMetanorma::Cli 1.19.6\n')
+            Buffer.from('Metanorma 2.2.9\nMetanorma::Cli 1.14.3\n')
           );
         }
         return 0;
@@ -129,7 +129,7 @@ describe('IdempotencyManager', () => {
       vi.mocked(exec).mockImplementation(async (command, args, options) => {
         if (command === 'metanorma' && args?.[0] === '--version') {
           options?.listeners?.stdout?.(
-            Buffer.from('Metanorma 1.13.0\nMetanorma::Cli 1.19.6\n')
+            Buffer.from('Metanorma 2.2.9\nMetanorma::Cli 1.13.0\n')
           );
         }
         return 0;
