@@ -62,8 +62,15 @@ export class IdempotencyManager {
     // Load previous state
     const previousState = await this.loadInstallationState();
 
-    // No previous state → proceed with installation
+    // No previous state → still skip if the exact requested version is
+    // already available in PATH (e.g. on a fresh runner/job where no state
+    // file exists but the toolchain is pre-installed or restored from cache).
     if (!previousState) {
+      const requestedVersionResult =
+        await this.checkRequestedVersionInstalled(settings);
+      if (requestedVersionResult) {
+        return requestedVersionResult;
+      }
       return this.createResult(
         false,
         'not_installed',
@@ -131,6 +138,35 @@ export class IdempotencyManager {
       'already_installed',
       details,
       previousState,
+      installedVersion
+    );
+  }
+
+  /**
+   * Skip installation when the exact requested version is already installed
+   * and available in PATH, even without a saved state file.
+   */
+  private async checkRequestedVersionInstalled(
+    settings: IMetanormaSettings
+  ): Promise<IdempotencyResult | null> {
+    if (!settings.version) {
+      return null;
+    }
+
+    if (!(await this.checkMetanormaAvailable())) {
+      return null;
+    }
+
+    const installedVersion = await this.getInstalledVersion();
+    if (!installedVersion || installedVersion !== settings.version) {
+      return null;
+    }
+
+    return this.createResult(
+      true,
+      'already_installed',
+      `Metanorma ${installedVersion} is already installed; skipping installation`,
+      undefined,
       installedVersion
     );
   }
@@ -333,10 +369,12 @@ export class IdempotencyManager {
       });
 
       // Parse version from common output formats:
+      // "Metanorma 2.2.9" (metanorma-cli)
       // "metanorma version 1.14.3"
       // "metanorma version v1.14.3"
       // "1.14.3"
       const patterns = [
+        /^Metanorma\s+v?(\d+\.\d+\.\d+)/im,
         /metanorma\s+version\s+v?(\d+\.\d+\.\d+)/i,
         /^v?(\d+\.\d+\.\d+)$/m
       ];
