@@ -459,7 +459,8 @@ When the action runs, it:
 1. Checks if a previous installation state file exists (`.metanorma-setup-state.json`)
 2. Compares the current configuration (version, platform, installation method) with the saved state
 3. If the configuration matches and Metanorma is available in PATH, skips the installation
-4. If the configuration has changed or Metanorma is not available, performs a fresh installation
+4. Without a saved state file, checks whether the requested `version` is already installed and available in PATH; if it matches, skips the installation instead of reinstalling
+5. If the configuration has changed, Metanorma is not available, or the installed version does not match the requested version, performs a fresh installation
 
 ### Checking Idempotency Status
 

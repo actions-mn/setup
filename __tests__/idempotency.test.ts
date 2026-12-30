@@ -1,4 +1,5 @@
 import {describe, it, expect, vi} from 'vitest';
+import {exec} from '@actions/exec';
 import {IdempotencyManager, InstallationState} from '../src/idempotency';
 import {IMetanormaSettings} from '../src/metanorma-settings';
 import {Platform, InstallationMethod} from '../src/platform-detector';
@@ -76,6 +77,92 @@ describe('IdempotencyManager', () => {
         platform: Platform.Linux,
         installationMethod: InstallationMethod.Native,
         version: '1.14.3',
+        snapChannel: 'stable',
+        chocoPrerelease: false,
+        installPath: '/tmp/workspace',
+        bundlerVersion: '2.6.5',
+        fontistUpdate: true,
+        bundleUpdate: false,
+        usePrebuiltLocks: true
+      };
+
+      const result = await manager.checkAndSkipIfAlreadyInstalled(settings);
+      expect(result.shouldSkip).toBe(false);
+      expect(result.reason).toBe('not_installed');
+    });
+
+    it('should skip when requested version is already installed without state', async () => {
+      vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.mocked(exec).mockImplementation(async (command, args, options) => {
+        if (command === 'metanorma' && args?.[0] === '--version') {
+          options?.listeners?.stdout?.(
+            Buffer.from('Metanorma 1.14.3\nMetanorma::Cli 1.19.6\n')
+          );
+        }
+        return 0;
+      });
+
+      const manager = new IdempotencyManager();
+      const settings: IMetanormaSettings = {
+        platform: Platform.Linux,
+        installationMethod: InstallationMethod.Native,
+        version: '1.14.3',
+        snapChannel: 'stable',
+        chocoPrerelease: false,
+        installPath: '/tmp/workspace',
+        bundlerVersion: '2.6.5',
+        fontistUpdate: true,
+        bundleUpdate: false,
+        usePrebuiltLocks: true
+      };
+
+      const result = await manager.checkAndSkipIfAlreadyInstalled(settings);
+      expect(result.shouldSkip).toBe(true);
+      expect(result.reason).toBe('already_installed');
+      expect(result.installedVersion).toBe('1.14.3');
+
+      vi.mocked(exec).mockResolvedValue(0);
+    });
+
+    it('should not skip when installed version differs from requested', async () => {
+      vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.mocked(exec).mockImplementation(async (command, args, options) => {
+        if (command === 'metanorma' && args?.[0] === '--version') {
+          options?.listeners?.stdout?.(
+            Buffer.from('Metanorma 1.13.0\nMetanorma::Cli 1.19.6\n')
+          );
+        }
+        return 0;
+      });
+
+      const manager = new IdempotencyManager();
+      const settings: IMetanormaSettings = {
+        platform: Platform.Linux,
+        installationMethod: InstallationMethod.Native,
+        version: '1.14.3',
+        snapChannel: 'stable',
+        chocoPrerelease: false,
+        installPath: '/tmp/workspace',
+        bundlerVersion: '2.6.5',
+        fontistUpdate: true,
+        bundleUpdate: false,
+        usePrebuiltLocks: true
+      };
+
+      const result = await manager.checkAndSkipIfAlreadyInstalled(settings);
+      expect(result.shouldSkip).toBe(false);
+      expect(result.reason).toBe('not_installed');
+
+      vi.mocked(exec).mockResolvedValue(0);
+    });
+
+    it('should not skip when no version is requested without state', async () => {
+      vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      const manager = new IdempotencyManager();
+      const settings: IMetanormaSettings = {
+        platform: Platform.Linux,
+        installationMethod: InstallationMethod.Native,
+        version: null,
         snapChannel: 'stable',
         chocoPrerelease: false,
         installPath: '/tmp/workspace',
