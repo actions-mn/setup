@@ -7,10 +7,11 @@ import {
 
 describe('Flavor Types', () => {
   describe('PRIVATE_FLAVORS', () => {
-    it('should contain bsi and nist only', () => {
+    it('should contain bsi, nist and plateau', () => {
       expect(PRIVATE_FLAVORS).toContain('bsi');
       expect(PRIVATE_FLAVORS).toContain('nist');
-      expect(PRIVATE_FLAVORS.length).toBe(2);
+      expect(PRIVATE_FLAVORS).toContain('plateau');
+      expect(PRIVATE_FLAVORS.length).toBe(3);
     });
   });
 
@@ -18,6 +19,7 @@ describe('Flavor Types', () => {
     it('should return true for private flavors', () => {
       expect(isPrivateFlavor('bsi')).toBe(true);
       expect(isPrivateFlavor('nist')).toBe(true);
+      expect(isPrivateFlavor('plateau')).toBe(true);
     });
 
     it('should return false for public flavors', () => {
@@ -25,7 +27,6 @@ describe('Flavor Types', () => {
       expect(isPrivateFlavor('ietf')).toBe(false);
       expect(isPrivateFlavor('ribose')).toBe(false);
       expect(isPrivateFlavor('cc')).toBe(false);
-      expect(isPrivateFlavor('plateau')).toBe(false);
     });
 
     it('should return false for unknown flavors', () => {

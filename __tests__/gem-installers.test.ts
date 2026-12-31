@@ -6,15 +6,21 @@ import {GemUbuntuInstaller} from '../src/installers/gem-ubuntu-installer';
 import {GemAlpineInstaller} from '../src/installers/gem-alpine-installer';
 import {NativeGemInstaller} from '../src/installers/native-gem-installer';
 import {Platform, InstallationMethod} from '../src/platform-detector';
+import {restoreCache, saveCache} from '../src/cache-helper';
 
 vi.mock('@actions/core');
 vi.mock('@actions/exec');
 vi.mock('fs');
+vi.mock('../src/cache-helper', () => ({
+  restoreCache: vi.fn().mockResolvedValue(undefined),
+  saveCache: vi.fn().mockResolvedValue(true)
+}));
 
 describe('Gem Installers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(exec.exec).mockResolvedValue(0);
+    vi.mocked(restoreCache).mockResolvedValue(undefined);
     vi.spyOn(fs.promises, 'access').mockRejectedValue({} as never);
     vi.spyOn(fs.promises, 'readFile').mockResolvedValue(
       'source "https://rubygems.org"\ngem "metanorma-cli"' as never
@@ -91,6 +97,14 @@ describe('Gem Installers', () => {
         'bundle',
         ['install'],
         expect.anything()
+      );
+      expect(restoreCache).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringContaining('.gem')]),
+        expect.stringContaining('metanorma-gems-')
+      );
+      expect(saveCache).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringContaining('.gem')]),
+        expect.stringContaining('metanorma-gems-')
       );
     });
   });

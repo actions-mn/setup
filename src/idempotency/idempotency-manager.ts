@@ -2,7 +2,7 @@ import {warning, info, debug} from '@actions/core';
 import * as crypto from 'crypto';
 import {existsSync, promises as fs} from 'fs';
 import {join} from 'path';
-import {exec} from '@actions/exec';
+import {tmpdir} from 'os';
 import type {
   InstallationState,
   IdempotencyResult,
@@ -12,6 +12,8 @@ import type {
 } from './types.js';
 import type {IMetanormaSettings} from '../metanorma-settings.js';
 import {DEFAULT_IDEMPOTENCY_CONFIG as defaultConfig} from './types.js';
+import {commandExists} from '../command-exists.js';
+import {getInstalledMetanormaVersion} from '../metanorma-version.js';
 
 /**
  * Manages idempotency for the setup-metanorma action.
@@ -35,8 +37,10 @@ export class IdempotencyManager {
    */
   constructor(config?: Partial<IIdempotencyConfig>) {
     this.config = {...defaultConfig, ...config};
-    const workspace = process.env['GITHUB_WORKSPACE'] || process.cwd();
-    this.stateFilePath = join(workspace, this.config.stateFileName);
+    // Keep state out of the user's workspace: RUNNER_TEMP is cleaned up at
+    // the end of the job, and a fresh job falls back to PATH detection.
+    const stateDir = process.env['RUNNER_TEMP'] || tmpdir();
+    this.stateFilePath = join(stateDir, this.config.stateFileName);
     debug(`Idempotency state file: ${this.stateFilePath}`);
   }
 
@@ -126,7 +130,7 @@ export class IdempotencyManager {
     }
 
     // Get installed version
-    const installedVersion = await this.getInstalledVersion();
+    const installedVersion = await getInstalledMetanormaVersion();
 
     // All checks pass → skip installation
     const details = installedVersion
@@ -157,7 +161,7 @@ export class IdempotencyManager {
       return null;
     }
 
-    const installedVersion = await this.getInstalledVersion();
+    const installedVersion = await getInstalledMetanormaVersion();
     if (!installedVersion || installedVersion !== settings.version) {
       return null;
     }
@@ -327,72 +331,7 @@ export class IdempotencyManager {
    * Check if metanorma command is available in PATH.
    */
   private async checkMetanormaAvailable(): Promise<boolean> {
-    // Method 1: Try 'command -v'
-    try {
-      const exitCode = await exec('command', ['-v', 'metanorma'], {
-        silent: true,
-        ignoreReturnCode: true
-      });
-      if (exitCode === 0) {
-        return true;
-      }
-    } catch {
-      // Continue to next method
-    }
-
-    // Method 2: Try 'which' as fallback
-    try {
-      const exitCode = await exec('which', ['metanorma'], {
-        silent: true,
-        ignoreReturnCode: true
-      });
-      return exitCode === 0;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Get the installed metanorma version.
-   */
-  private async getInstalledVersion(): Promise<string | null> {
-    try {
-      let stdout = '';
-
-      await exec('metanorma', ['--version'], {
-        silent: true,
-        listeners: {
-          stdout: (data: Buffer) => {
-            stdout += data.toString();
-          }
-        }
-      });
-
-      // Parse version from common output formats:
-      // "Metanorma::Cli 1.19.6" (metanorma-cli; this is the version the
-      //   action installs and the version input refers to)
-      // "Metanorma 2.2.9" (metanorma core gem)
-      // "metanorma version 1.14.3"
-      // "metanorma version v1.14.3"
-      // "1.14.3"
-      const patterns = [
-        /^Metanorma::Cli\s+v?(\d+\.\d+\.\d+)/im,
-        /^Metanorma\s+v?(\d+\.\d+\.\d+)/im,
-        /metanorma\s+version\s+v?(\d+\.\d+\.\d+)/i,
-        /^v?(\d+\.\d+\.\d+)$/m
-      ];
-
-      for (const pattern of patterns) {
-        const match = stdout.match(pattern);
-        if (match) {
-          return match[1];
-        }
-      }
-
-      return null;
-    } catch {
-      return null;
-    }
+    return commandExists('metanorma');
   }
 
   /**

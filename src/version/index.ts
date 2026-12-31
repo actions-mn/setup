@@ -9,7 +9,7 @@
  * import { getVersionStore } from './version/index.js';
  *
  * const store = await getVersionStore();
- * const snapProvider = store.getSnapProvider();
+ * const snapProvider = await store?.getSnapProvider();
  *
  * if (snapProvider.isAvailable('1.14.3')) {
  *   const revision = snapProvider.getRevision('1.14.3', 'amd64');
@@ -22,6 +22,7 @@
 
 export {VersionDataStore} from './store/version-data-store.js';
 export {MnenvYamlFetcher} from './client/mnenv-yaml-fetcher.js';
+export type {VersionPlatform} from './client/mnenv-yaml-fetcher.js';
 
 // Providers
 export {VersionProvider} from './providers/version-provider.js';

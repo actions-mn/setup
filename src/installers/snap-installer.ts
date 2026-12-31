@@ -58,7 +58,13 @@ export class SnapInstaller extends BaseInstaller {
       return null;
     }
 
-    const provider = store.getSnapProvider();
+    let provider;
+    try {
+      provider = await store.getSnapProvider();
+    } catch (error) {
+      debug(`Failed to load snap version data: ${error}`);
+      return null;
+    }
 
     if (!provider.isAvailable(version)) {
       warning(`Version ${version} is not available in snap versions`);
@@ -90,6 +96,10 @@ export class SnapInstaller extends BaseInstaller {
     startGroup('Installing Metanorma via Snap');
 
     try {
+      if (await this.shouldSkipNativeInstall(settings)) {
+        return;
+      }
+
       let args: string[] = ['snap', 'install', 'metanorma'];
 
       if (settings.version) {
@@ -135,17 +145,13 @@ export class SnapInstaller extends BaseInstaller {
       }
 
       // Channel-based installation (latest or when version not found/mnenv unavailable)
-      if (settings.version) {
-        const channel = `${settings.snapChannel}`;
-        info(
-          `Installing Metanorma from ${channel} channel ` +
-            `(version ${settings.version} requested, using channel for installation)...`
-        );
-        args.push(`--channel=${channel}`, '--classic');
-      } else {
-        info('Installing Metanorma latest from stable channel...');
-        args.push('--classic');
-      }
+      const channel = settings.snapChannel;
+      info(
+        settings.version
+          ? `Installing Metanorma from ${channel} channel (version ${settings.version} requested, using channel for installation)...`
+          : `Installing Metanorma latest from ${channel} channel...`
+      );
+      args.push(`--channel=${channel}`, '--classic');
 
       const exitCode = await this.execCommand('sudo', args);
 

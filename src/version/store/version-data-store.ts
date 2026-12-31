@@ -1,4 +1,4 @@
-import {warning, info} from '@actions/core';
+import {info} from '@actions/core';
 import {MnenvYamlFetcher} from '../client/mnenv-yaml-fetcher.js';
 import type {MnenvAllVersions} from '../types/mnenv-types.js';
 import {SnapProvider} from '../providers/snap-provider.js';
@@ -7,12 +7,16 @@ import {HomebrewProvider} from '../providers/homebrew-provider.js';
 import {ChocolateyProvider} from '../providers/chocolatey-provider.js';
 import {BinaryProvider} from '../providers/binary-provider.js';
 import type {IVersionProvider, Platform} from '../types/provider-types.js';
+import type {VersionPlatform} from '../client/mnenv-yaml-fetcher.js';
+
+const EMPTY_PLATFORM_DATA = {count: 0, latest: '', versions: []};
 
 /**
  * VersionDataStore manages version data for all platforms.
  *
  * Responsibilities:
- * - Fetch version data from metanorma/versions YAML files via HTTPS
+ * - Fetch version data from metanorma/versions YAML files via HTTPS,
+ *   lazily and only for the platform actually requested
  * - Create and cache platform-specific providers
  * - Provide typed access to each platform's provider
  * - No Ruby/Bundler/git needed - pure TypeScript implementation
@@ -23,120 +27,122 @@ export class VersionDataStore {
   private static instance: VersionDataStore | null = null;
   private fetcher: MnenvYamlFetcher;
   private providers: Map<Platform, IVersionProvider>;
-  private isInitialized = false;
-  private initializationFailed = false;
+  private pendingProviders: Map<Platform, Promise<IVersionProvider>>;
 
   private constructor() {
     this.fetcher = new MnenvYamlFetcher();
     this.providers = new Map();
+    this.pendingProviders = new Map();
   }
 
   /**
    * Get the singleton instance.
-   * Returns null if initialization fails.
+   * Does not fetch any version data until a provider is requested.
    */
   static async getInstance(): Promise<VersionDataStore | null> {
     if (!VersionDataStore.instance) {
       VersionDataStore.instance = new VersionDataStore();
-      const success = await VersionDataStore.instance.initialize();
-      if (!success) {
-        VersionDataStore.instance = null;
-        return null;
-      }
     }
     return VersionDataStore.instance;
   }
 
   /**
-   * Initialize the store by fetching data from YAML files.
-   * Returns true if successful, false otherwise.
+   * Fetch and construct the provider for one platform on first use.
    */
-  private async initialize(): Promise<boolean> {
-    if (this.isInitialized) {
-      return true;
+  private async createProvider(platform: Platform): Promise<IVersionProvider> {
+    info(`Initializing version data for platform: ${platform}`);
+
+    const platformData = await this.fetcher.fetchPlatform(
+      platform as VersionPlatform
+    );
+    if (!platformData) {
+      throw new Error(`Failed to fetch version data for ${platform}`);
     }
 
-    if (this.initializationFailed) {
-      warning('VersionDataStore previously failed initialization');
-      return false;
+    const data = {
+      gemfile: EMPTY_PLATFORM_DATA,
+      snap: EMPTY_PLATFORM_DATA,
+      homebrew: EMPTY_PLATFORM_DATA,
+      chocolatey: EMPTY_PLATFORM_DATA,
+      binary: EMPTY_PLATFORM_DATA,
+      [platform]: platformData
+    } as unknown as MnenvAllVersions;
+
+    switch (platform) {
+      case 'snap':
+        return new SnapProvider(data);
+      case 'gemfile':
+        return new GemfileProvider(data);
+      case 'homebrew':
+        return new HomebrewProvider(data);
+      case 'chocolatey':
+        return new ChocolateyProvider(data);
+      case 'binary':
+        return new BinaryProvider(data);
+      default:
+        throw new Error(`Unknown platform: ${platform}`);
     }
-
-    info('Initializing VersionDataStore...');
-
-    const mnenvData = await this.fetcher.fetchAllVersions();
-    if (!mnenvData) {
-      this.initializationFailed = true;
-      warning(
-        'Failed to fetch versions from YAML, version data will not be available'
-      );
-      return false;
-    }
-
-    // Create providers for each platform
-    this.providers.set('snap', new SnapProvider(mnenvData));
-    this.providers.set('gemfile', new GemfileProvider(mnenvData));
-    this.providers.set('homebrew', new HomebrewProvider(mnenvData));
-    this.providers.set('chocolatey', new ChocolateyProvider(mnenvData));
-    this.providers.set('binary', new BinaryProvider(mnenvData));
-
-    this.isInitialized = true;
-    info('VersionDataStore initialized successfully');
-    return true;
   }
 
   /**
-   * Get provider for a specific platform.
-   * @throws Error if store is not initialized
+   * Get provider for a specific platform (lazy fetch, cached).
+   * @throws Error if version data cannot be fetched
    */
-  getProvider(platform: Platform): IVersionProvider {
-    this.ensureInitialized();
-
-    const provider = this.providers.get(platform);
-    if (!provider) {
-      throw new Error(`Unknown platform: ${platform}`);
+  async getProvider(platform: Platform): Promise<IVersionProvider> {
+    const cached = this.providers.get(platform);
+    if (cached) {
+      return cached;
     }
 
-    return provider;
+    let pending = this.pendingProviders.get(platform);
+    if (!pending) {
+      pending = this.createProvider(platform);
+      this.pendingProviders.set(platform, pending);
+    }
+
+    try {
+      const provider = await pending;
+      this.providers.set(platform, provider);
+      return provider;
+    } catch (error) {
+      this.pendingProviders.delete(platform);
+      throw error;
+    }
   }
 
   /**
    * Get snap provider (typed).
-   * @throws Error if store is not initialized
    */
-  getSnapProvider(): SnapProvider {
-    return this.getProvider('snap') as SnapProvider;
+  async getSnapProvider(): Promise<SnapProvider> {
+    return (await this.getProvider('snap')) as SnapProvider;
   }
 
   /**
    * Get gemfile provider (typed).
-   * @throws Error if store is not initialized
    */
-  getGemfileProvider(): GemfileProvider {
-    return this.getProvider('gemfile') as GemfileProvider;
+  async getGemfileProvider(): Promise<GemfileProvider> {
+    return (await this.getProvider('gemfile')) as GemfileProvider;
   }
 
   /**
    * Get homebrew provider (typed).
-   * @throws Error if store is not initialized
    */
-  getHomebrewProvider(): HomebrewProvider {
-    return this.getProvider('homebrew') as HomebrewProvider;
+  async getHomebrewProvider(): Promise<HomebrewProvider> {
+    return (await this.getProvider('homebrew')) as HomebrewProvider;
   }
 
   /**
    * Get chocolatey provider (typed).
-   * @throws Error if store is not initialized
    */
-  getChocolateyProvider(): ChocolateyProvider {
-    return this.getProvider('chocolatey') as ChocolateyProvider;
+  async getChocolateyProvider(): Promise<ChocolateyProvider> {
+    return (await this.getProvider('chocolatey')) as ChocolateyProvider;
   }
 
   /**
    * Get binary provider (typed).
-   * @throws Error if store is not initialized
    */
-  getBinaryProvider(): BinaryProvider {
-    return this.getProvider('binary') as BinaryProvider;
+  async getBinaryProvider(): Promise<BinaryProvider> {
+    return (await this.getProvider('binary')) as BinaryProvider;
   }
 
   /**
@@ -144,11 +150,5 @@ export class VersionDataStore {
    */
   async cleanup(): Promise<void> {
     // No cleanup needed for YAML fetcher
-  }
-
-  private ensureInitialized(): void {
-    if (!this.isInitialized) {
-      throw new Error('VersionDataStore not initialized');
-    }
   }
 }

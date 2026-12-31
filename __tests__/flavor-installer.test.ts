@@ -85,6 +85,18 @@ describe('FlavorInstaller', () => {
       );
     });
 
+    it('should treat plateau as a private flavor requiring a token', async () => {
+      const settings = createSettings({
+        extraFlavors: ['plateau'],
+        githubPackagesToken: undefined
+      });
+      const installer = new FlavorInstaller(settings);
+
+      await expect(installer.installFlavors()).rejects.toThrow(
+        'Private flavors (plateau) require github-packages-token to be set'
+      );
+    });
+
     it('should configure GitHub Packages when token is provided', async () => {
       const settings = createSettings({
         extraFlavors: ['bsi'],

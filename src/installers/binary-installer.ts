@@ -18,9 +18,12 @@ import {
   rmSync
 } from 'fs';
 import {join} from 'path';
+import {homedir} from 'os';
 import {Platform} from '../platform-detector.js';
 import {getVersionStore} from '../version/index.js';
 import type {BinaryProvider, BinaryPlatformArtifact} from '../version/index.js';
+import {saveTempFiles} from '../state-helper.js';
+import {restoreCache, saveCache} from '../cache-helper.js';
 
 /**
  * Binary installer for packed-mn releases
@@ -47,7 +50,7 @@ export class BinaryInstaller extends BaseInstaller {
         throw new Error('Failed to fetch version data for binary installation');
       }
 
-      const binaryProvider = store.getBinaryProvider();
+      const binaryProvider = await store.getBinaryProvider();
 
       // Resolve version
       const resolvedVersion =
@@ -85,7 +88,7 @@ export class BinaryInstaller extends BaseInstaller {
         `Selected binary: ${artifact.filename} (${formatSize(artifact.size)})`
       );
 
-      // Check if already cached
+      // Check if already cached in the runner tool cache
       const toolPath = tc.find('metanorma', resolvedVersion, artifact.arch);
       if (toolPath) {
         info(`Found cached binary at: ${toolPath}`);
@@ -93,6 +96,34 @@ export class BinaryInstaller extends BaseInstaller {
         await this.verifyInstallation();
         info('Metanorma installed successfully from cache');
         return;
+      }
+
+      const binaryName =
+        process.platform === 'win32' ? 'metanorma.exe' : 'metanorma';
+      const cacheKey = `metanorma-binary-${process.platform}-${artifact.arch}-${resolvedVersion}-${artifact.filename}`;
+      const cacheDir = join(
+        homedir(),
+        '.metanorma',
+        'binary',
+        resolvedVersion,
+        artifact.arch
+      );
+      const cachedBinary = join(cacheDir, binaryName);
+
+      // Check cross-run cache (tool-cache is per-job on hosted runners)
+      const restoredKey = await restoreCache([cacheDir], cacheKey);
+      if (restoredKey && existsSync(cachedBinary)) {
+        info(`Found cross-run cached binary at: ${cachedBinary}`);
+        await this.addToPath(cacheDir);
+        try {
+          await this.verifyInstallation();
+          info('Metanorma installed successfully from cache');
+          return;
+        } catch (error) {
+          warning(
+            `Cached binary verification failed, downloading again: ${error}`
+          );
+        }
       }
 
       // Download the binary
@@ -104,6 +135,21 @@ export class BinaryInstaller extends BaseInstaller {
         artifact,
         resolvedVersion
       );
+
+      // Store in cross-run cache for future runs
+      const installedBinary = join(installPath, binaryName);
+      if (existsSync(installedBinary)) {
+        try {
+          mkdirSync(cacheDir, {recursive: true});
+          copyFileSync(installedBinary, cachedBinary);
+          if (process.platform !== 'win32') {
+            chmodSync(cachedBinary, 0o755);
+          }
+          await saveCache([cacheDir], cacheKey);
+        } catch (error) {
+          warning(`Failed to populate cross-run binary cache: ${error}`);
+        }
+      }
 
       // Add to PATH
       await this.addToPath(installPath);
@@ -127,10 +173,19 @@ export class BinaryInstaller extends BaseInstaller {
     info(`Downloading from: ${artifact.url}`);
 
     const downloadPath = await tc.downloadTool(artifact.url);
-    this.tempFiles.push(downloadPath);
+    this.trackTempFile(downloadPath);
 
     debug(`Downloaded to: ${downloadPath}`);
     return downloadPath;
+  }
+
+  /**
+   * Record a temporary path and persist it in action state so the post
+   * action (which runs with a fresh installer instance) can clean it up.
+   */
+  private trackTempFile(filePath: string): void {
+    this.tempFiles.push(filePath);
+    saveTempFiles(this.tempFiles);
   }
 
   /**
@@ -164,7 +219,7 @@ export class BinaryInstaller extends BaseInstaller {
       extractedPath = await tc.extractTar(downloadPath);
     }
 
-    this.tempFiles.push(extractedPath);
+    this.trackTempFile(extractedPath);
     debug(`Extracted to: ${extractedPath}`);
 
     // Find the binary in the extracted directory

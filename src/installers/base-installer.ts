@@ -1,8 +1,10 @@
 import type {IMetanormaSettings} from '../metanorma-settings.js';
-import {debug} from '@actions/core';
+import {debug, info} from '@actions/core';
 import {exec} from '@actions/exec';
 import {createWriteStream, promises as fs} from 'fs';
 import fetch from 'node-fetch';
+import {commandExists as findCommand} from '../command-exists.js';
+import {getInstalledMetanormaVersion} from '../metanorma-version.js';
 
 /**
  * Base installer interface
@@ -76,34 +78,54 @@ export abstract class BaseInstaller implements IMetanormaInstaller {
   }
 
   /**
-   * Check if a command exists
-   * Uses multiple methods for reliability
+   * Execute a command and capture its combined output
+   */
+  protected async execCommandOutput(
+    command: string,
+    args: string[] = [],
+    options: Record<string, unknown> = {}
+  ): Promise<{exitCode: number; output: string}> {
+    let output = '';
+    const exitCode = await this.execCommand(command, args, {
+      ...options,
+      listeners: {
+        stdout: (data: Buffer) => {
+          output += data.toString();
+        },
+        stderr: (data: Buffer) => {
+          output += data.toString();
+        }
+      }
+    });
+    return {exitCode, output};
+  }
+
+  /**
+   * Check if a command exists.
+   * Uses @actions/io.which so it works on Windows as well as Unix.
    */
   protected async commandExists(command: string): Promise<boolean> {
-    // Method 1: Try 'command -v'
-    try {
-      const exitCode = await this.execCommand('command', ['-v', command], {
-        silent: true,
-        ignoreReturnCode: true
-      });
-      if (exitCode === 0) {
-        return true;
-      }
-    } catch (error) {
-      debug(`commandExists via 'command -v' failed for '${command}': ${error}`);
+    return findCommand(command);
+  }
+
+  /**
+   * Return true (and log) when the requested metanorma version is already
+   * installed and available in PATH, so native installers can skip a
+   * redundant package-manager installation.
+   */
+  protected async shouldSkipNativeInstall(
+    settings: IMetanormaSettings
+  ): Promise<boolean> {
+    if (!settings.version || settings.version === 'latest') {
+      return false;
     }
 
-    // Method 2: Try 'which' (more reliable on some systems)
-    try {
-      const exitCode = await this.execCommand('which', [command], {
-        silent: true,
-        ignoreReturnCode: true
-      });
-      if (exitCode === 0) {
-        return true;
-      }
-    } catch (error) {
-      debug(`commandExists via 'which' failed for '${command}': ${error}`);
+    const installedVersion = await getInstalledMetanormaVersion();
+    if (installedVersion === settings.version) {
+      info(
+        `Metanorma ${installedVersion} is already installed; skipping native installation`
+      );
+      return true;
     }
 
     return false;

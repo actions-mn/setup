@@ -60,7 +60,7 @@ export interface IIdempotencyConfig {
   /** When configuration changes, reinstall instead of skipping */
   reinstallOnConfigChange: boolean;
 
-  /** State file name (relative to GITHUB_WORKSPACE) */
+  /** State file name (stored in RUNNER_TEMP, not the workspace) */
   stateFileName: string;
 
   /** Function to get the current timestamp */
