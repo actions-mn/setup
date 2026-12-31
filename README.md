@@ -519,7 +519,7 @@ jobs:
     container:
       image: ruby:alpine
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - uses: actions-mn/setup@v1
       with:
@@ -537,7 +537,7 @@ jobs:
     container:
       image: ruby:alpine
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     # Alpine's musl libc is incompatible with ruby/setup-ruby
     # Use gem installation directly
