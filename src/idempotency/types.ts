@@ -35,10 +35,7 @@ export interface IdempotencyResult {
 
   /** Reason for the decision */
   reason:
-    | 'already_installed'
-    | 'configuration_changed'
-    | 'not_installed'
-    | 'error';
+    'already_installed' | 'configuration_changed' | 'not_installed' | 'error';
 
   /** Human-readable details about the decision */
   details: string;
