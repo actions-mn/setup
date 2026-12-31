@@ -23,7 +23,7 @@ This action sets up the Metanorma toolchain and adds the command-line tools to t
 
 <!-- start usage -->
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     # Version of metanorma-cli gem to install
     # For gem installations: empty (default) respects Gemfile.lock, "latest" runs bundle update, or specific version like "1.7.1" pins that version
@@ -94,7 +94,7 @@ The action automatically detects the appropriate installation method based on th
 - **Docker**: Uses gem-based installation
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
 ```
 
 ### Native Package Installation
@@ -102,7 +102,7 @@ The action automatically detects the appropriate installation method based on th
 Forces installation using the platform's native package manager:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     version: '1.14.4'
@@ -138,7 +138,7 @@ Install Metanorma as a Ruby gem using Bundler. Requires Ruby to be set up first.
     ruby-version: '3.4'
     bundler-cache: true
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
 ```
@@ -150,7 +150,7 @@ Install Metanorma as a Ruby gem using Bundler. Requires Ruby to be set up first.
 Install the latest version available on your platform:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
 ```
 
 ### Install Specific Version (Native)
@@ -158,7 +158,7 @@ Install the latest version available on your platform:
 Install a specific Metanorma version using the native package manager:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     version: '1.14.4'
 ```
@@ -174,7 +174,7 @@ Install a specific Metanorma version using gem:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.0'
@@ -189,7 +189,7 @@ When using gem-based installation with an existing Gemfile, the action respects 
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
 ```
@@ -208,7 +208,7 @@ When you specify a version, the action automatically uses pre-tested Gemfile.loc
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.3'
@@ -241,7 +241,7 @@ To disable automatic Gemfile.lock replacement and respect your workspace's Gemfi
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.3'
@@ -257,7 +257,7 @@ To update all gem dependencies while keeping the metanorma-cli version pinned:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.3'
@@ -278,7 +278,7 @@ To update Metanorma to the latest gem version:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: 'latest'
@@ -295,7 +295,7 @@ Specify a custom Gemfile path:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     gemfile: 'tools/Gemfile'
@@ -310,7 +310,7 @@ By default, gem-based installation runs `bundle exec fontist update` to download
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     fontist-update: 'false'
@@ -321,7 +321,7 @@ By default, gem-based installation runs `bundle exec fontist update` to download
 Install Metanorma from a specific Snap channel:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     snap-channel: 'edge' # options: stable, candidate, beta, edge
@@ -332,7 +332,7 @@ Install Metanorma from a specific Snap channel:
 On Linux, you can install a specific Snap revision corresponding to a Metanorma version:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     version: '1.13.9'
@@ -353,7 +353,7 @@ This ensures you get exactly the Metanorma version you requested, with the abili
 To install pre-release versions from Chocolatey:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     choco-prerelease: 'true'
@@ -432,7 +432,7 @@ If you were previously using the separate `setup-flavors` action:
 
 **Before:**
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
 - uses: actions-mn/setup-flavors@v1
   with:
     extra-flavors: bsi
@@ -441,7 +441,7 @@ If you were previously using the separate `setup-flavors` action:
 
 **After:**
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: gem
     extra-flavors: bsi
@@ -467,7 +467,7 @@ When the action runs, it:
 The `idempotent` output indicates whether installation was skipped:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   id: setup-metanorma
 
 - name: Check if installation was skipped
@@ -500,9 +500,9 @@ jobs:
     container:
       image: ruby:alpine
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
-    - uses: actions-mn/setup@v3
+    - uses: actions-mn/setup@v1
       with:
         installation-method: 'gem'
 
@@ -518,11 +518,11 @@ jobs:
     container:
       image: ruby:alpine
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     # Alpine's musl libc is incompatible with ruby/setup-ruby
     # Use gem installation directly
-    - uses: actions-mn/setup@v3
+    - uses: actions-mn/setup@v1
       with:
         installation-method: 'gem'
 
@@ -594,7 +594,7 @@ Snap packages don't support version-specific channels like `1.14.3/stable`. Inst
 **Example:**
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     version: '1.13.9'
 ```

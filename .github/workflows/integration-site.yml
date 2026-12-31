@@ -39,10 +39,10 @@ jobs:
             windows-toolchain: true
     steps:
     - name: Checkout action
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
 
     - name: Checkout mn-samples-cc
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: metanorma/mn-samples-cc
         path: mn-samples-cc
@@ -99,7 +99,7 @@ jobs:
         fi
 
     - name: Upload generated site
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       if: always()
       with:
         name: site-${{ matrix.os }}-${{ matrix.installation-method }}
