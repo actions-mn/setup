@@ -2,7 +2,11 @@
  * List of private flavor gems that require GitHub Packages authentication
  * These flavors are hosted at rubygems.pkg.github.com/metanorma
  */
-export const PRIVATE_FLAVORS: readonly string[] = ['bsi', 'nist'] as const;
+export const PRIVATE_FLAVORS: readonly string[] = [
+  'bsi',
+  'nist',
+  'plateau'
+] as const;
 
 /**
  * Check if a flavor is a private flavor that requires GitHub Packages authentication

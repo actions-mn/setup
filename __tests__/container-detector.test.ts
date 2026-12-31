@@ -1,6 +1,7 @@
 import {describe, it, beforeEach, vi, expect, Mock} from 'vitest';
 import * as fs from 'fs';
 import * as exec from '@actions/exec';
+import {which} from '@actions/io';
 import {
   detectContainer,
   getInstallationMethod
@@ -9,10 +10,14 @@ import {InstallationMethod} from '../src/platform-detector';
 
 vi.mock('fs');
 vi.mock('@actions/exec');
+vi.mock('@actions/io', () => ({
+  which: vi.fn()
+}));
 
 describe('ContainerDetector', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(which).mockResolvedValue('/usr/bin/metanorma');
   });
 
   describe('detectContainer', () => {
@@ -55,6 +60,13 @@ describe('ContainerDetector', () => {
 
       expect(result.method).toBe(InstallationMethod.Gem);
       expect(result.reason).toContain('User explicitly requested');
+    });
+
+    it('should return binary when explicitly requested', async () => {
+      const result = await getInstallationMethod('binary');
+
+      expect(result.method).toBe(InstallationMethod.Binary);
+      expect(result.reason).toContain('binary');
     });
 
     it('should return gem for auto in container environment', async () => {

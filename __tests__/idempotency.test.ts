@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest';
+import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {exec} from '@actions/exec';
 import {IdempotencyManager, InstallationState} from '../src/idempotency';
 import {IMetanormaSettings} from '../src/metanorma-settings';
@@ -20,6 +20,13 @@ vi.mock('@actions/exec', () => ({
   exec: vi.fn().mockResolvedValue(0)
 }));
 
+// Mock @actions/io (command lookup via which)
+vi.mock('@actions/io', () => ({
+  which: vi.fn().mockResolvedValue('/usr/bin/metanorma')
+}));
+
+import {which} from '@actions/io';
+
 // Mock fs module
 vi.mock('fs', () => ({
   existsSync: vi.fn().mockReturnValue(false),
@@ -32,9 +39,14 @@ vi.mock('fs', () => ({
 }));
 
 describe('IdempotencyManager', () => {
+  beforeEach(() => {
+    vi.mocked(which).mockResolvedValue('/usr/bin/metanorma');
+  });
+
   describe('constructor', () => {
     it('should create instance with default config', () => {
       vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.stubEnv('RUNNER_TEMP', '/tmp/runner-temp');
       const manager = new IdempotencyManager();
       expect(manager).toBeDefined();
       expect(manager.getStateFilePath()).toContain(
@@ -44,6 +56,7 @@ describe('IdempotencyManager', () => {
 
     it('should create instance with custom config', () => {
       vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.stubEnv('RUNNER_TEMP', '/tmp/runner-temp');
       const manager = new IdempotencyManager({
         stateFileName: 'custom-state.json',
         enabled: false
@@ -55,16 +68,29 @@ describe('IdempotencyManager', () => {
   describe('getStateFilePath', () => {
     it('should return path containing state file name', () => {
       vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.stubEnv('RUNNER_TEMP', '/tmp/runner-temp');
       const manager = new IdempotencyManager({
         stateFileName: 'test-state.json'
       });
       expect(manager.getStateFilePath()).toContain('test-state.json');
     });
 
-    it('should return path containing workspace', () => {
-      vi.stubEnv('GITHUB_WORKSPACE', '/tmp/test-workspace');
+    it('should keep state out of the workspace (RUNNER_TEMP)', () => {
+      vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.stubEnv('RUNNER_TEMP', '/tmp/runner-temp');
       const manager = new IdempotencyManager();
-      expect(manager.getStateFilePath()).toContain('/tmp/test-workspace');
+      expect(manager.getStateFilePath()).toContain('/tmp/runner-temp');
+      expect(manager.getStateFilePath()).not.toContain('/tmp/workspace');
+    });
+
+    it('should fall back to the OS temp directory when RUNNER_TEMP is unset', () => {
+      vi.stubEnv('GITHUB_WORKSPACE', '/tmp/workspace');
+      vi.stubEnv('RUNNER_TEMP', '');
+      const manager = new IdempotencyManager();
+      expect(manager.getStateFilePath()).not.toContain('/tmp/workspace');
+      expect(manager.getStateFilePath()).toContain(
+        '.metanorma-setup-state.json'
+      );
     });
   });
 

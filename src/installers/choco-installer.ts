@@ -11,6 +11,10 @@ export class ChocoInstaller extends BaseInstaller {
     startGroup('Installing Metanorma via Chocolatey');
 
     try {
+      if (await this.shouldSkipNativeInstall(settings)) {
+        return;
+      }
+
       // Workaround for Python 3.10-3.11 installation issues
       // Install Python 3.9.13 first
       info('Installing Python 3.9.13 (workaround for compatibility)...');

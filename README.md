@@ -23,7 +23,7 @@ This action sets up the Metanorma toolchain and adds the command-line tools to t
 
 <!-- start usage -->
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     # Version of metanorma-cli gem to install
     # For gem installations: empty (default) respects Gemfile.lock, "latest" runs bundle update, or specific version like "1.7.1" pins that version
@@ -36,10 +36,14 @@ This action sets up the Metanorma toolchain and adds the command-line tools to t
     # Allow pre-release versions for Chocolatey packages (Windows only)
     choco-prerelease: '' # optional
 
-    # Installation method: 'auto' (default), 'native', 'gem'
+    # Deprecated misspelled alias for choco-prerelease (kept for backward compatibility)
+    # choco-prerelase: ''
+
+    # Installation method: 'auto' (default), 'native', 'gem', 'binary'
     # auto: Auto-detect based on environment
     # native: Force native package manager (brew/snap/choco)
     # gem: Install via bundle (requires Ruby setup first)
+    # binary: Install pre-built packed-mn binary from GitHub releases
     installation-method: 'auto' # optional, default is 'auto'
 
     # Path to custom Gemfile for gem-based installation
@@ -63,8 +67,8 @@ This action sets up the Metanorma toolchain and adds the command-line tools to t
     use-prebuilt-locks: 'true' # optional, default is 'true'
 
     # Space-separated list of extra flavor gems to install
-    # Public flavors: iso, ietf, ribose, cc, plateau, etc. (from RubyGems)
-    # Private flavors: bsi, nist (require github-packages-token)
+    # Public flavors: iso, ietf, ribose, cc, etc. (from RubyGems)
+    # Private flavors: bsi, nist, plateau (require github-packages-token)
     extra-flavors: '' # optional, default is ''
 
     # GitHub token to access private packages at rubygems.pkg.github.com/metanorma
@@ -94,7 +98,7 @@ The action automatically detects the appropriate installation method based on th
 - **Docker**: Uses gem-based installation
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
 ```
 
 ### Native Package Installation
@@ -102,7 +106,7 @@ The action automatically detects the appropriate installation method based on th
 Forces installation using the platform's native package manager:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     version: '1.14.4'
@@ -128,6 +132,19 @@ Different platforms have different version availability. See the [Platform Versi
 **Docker Containers (for gem-based installation)**
 - Gemfile availability tracked in: `metanorma/versions` repository (`data/gemfile/versions.yaml`)
 
+### Binary Installation (packed-mn)
+
+Installs the pre-built Metanorma binary from [packed-mn](https://github.com/metanorma/packed-mn) GitHub releases. Does not require Ruby or a package manager.
+
+```yaml
+- uses: actions-mn/setup@v1
+  with:
+    installation-method: 'binary'
+    version: '1.14.4'
+```
+
+Binary downloads are cached across runs using the GitHub Actions cache (keyed by version, platform, architecture and artifact), in addition to the per-job runner tool cache. Native installers (Homebrew, Snap, Chocolatey) skip reinstalling when the requested version is already available in `PATH`.
+
 ### Gem-Based Installation
 
 Install Metanorma as a Ruby gem using Bundler. Requires Ruby to be set up first.
@@ -138,10 +155,12 @@ Install Metanorma as a Ruby gem using Bundler. Requires Ruby to be set up first.
     ruby-version: '3.4'
     bundler-cache: true
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
 ```
+
+Installed gems (`~/.gem` and `vendor/bundle`) are cached across runs with a key derived from `Gemfile.lock` (or `Gemfile`), Ruby version, bundler version and platform.
 
 ## Scenarios
 
@@ -150,7 +169,7 @@ Install Metanorma as a Ruby gem using Bundler. Requires Ruby to be set up first.
 Install the latest version available on your platform:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
 ```
 
 ### Install Specific Version (Native)
@@ -158,7 +177,7 @@ Install the latest version available on your platform:
 Install a specific Metanorma version using the native package manager:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     version: '1.14.4'
 ```
@@ -174,7 +193,7 @@ Install a specific Metanorma version using gem:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.0'
@@ -189,7 +208,7 @@ When using gem-based installation with an existing Gemfile, the action respects 
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
 ```
@@ -208,7 +227,7 @@ When you specify a version, the action automatically uses pre-tested Gemfile.loc
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.3'
@@ -241,7 +260,7 @@ To disable automatic Gemfile.lock replacement and respect your workspace's Gemfi
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.3'
@@ -257,7 +276,7 @@ To update all gem dependencies while keeping the metanorma-cli version pinned:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: '1.14.3'
@@ -278,7 +297,7 @@ To update Metanorma to the latest gem version:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     version: 'latest'
@@ -295,7 +314,7 @@ Specify a custom Gemfile path:
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     gemfile: 'tools/Gemfile'
@@ -310,7 +329,7 @@ By default, gem-based installation runs `bundle exec fontist update` to download
   with:
     ruby-version: '3.4'
 
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'gem'
     fontist-update: 'false'
@@ -321,7 +340,7 @@ By default, gem-based installation runs `bundle exec fontist update` to download
 Install Metanorma from a specific Snap channel:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     snap-channel: 'edge' # options: stable, candidate, beta, edge
@@ -332,7 +351,7 @@ Install Metanorma from a specific Snap channel:
 On Linux, you can install a specific Snap revision corresponding to a Metanorma version:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     version: '1.13.9'
@@ -353,7 +372,7 @@ This ensures you get exactly the Metanorma version you requested, with the abili
 To install pre-release versions from Chocolatey:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: 'native'
     choco-prerelease: 'true'
@@ -380,7 +399,7 @@ Public flavors are available on RubyGems and don't require authentication:
 
 ### Private Flavors
 
-Private flavors (bsi, nist) are hosted on GitHub Packages and require authentication:
+Private flavors (bsi, nist, plateau) are hosted on GitHub Packages and require authentication:
 
 ```yaml
 - uses: ruby/setup-ruby@v1
@@ -404,7 +423,7 @@ Private flavors (bsi, nist) are hosted on GitHub Packages and require authentica
 | `ietf` | Internet Engineering Task Force | No |
 | `ribose` | Ribose flavor | No |
 | `cc` | CalConnect (formerly csd) | No |
-| `plateau` | Plateau flavor | No |
+| `plateau` | Plateau flavor | Yes |
 
 ### Mixed Public and Private Flavors
 
@@ -432,7 +451,7 @@ If you were previously using the separate `setup-flavors` action:
 
 **Before:**
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
 - uses: actions-mn/setup-flavors@v1
   with:
     extra-flavors: bsi
@@ -441,7 +460,7 @@ If you were previously using the separate `setup-flavors` action:
 
 **After:**
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     installation-method: gem
     extra-flavors: bsi
@@ -456,7 +475,7 @@ The action automatically detects when Metanorma is already installed with the sa
 
 When the action runs, it:
 
-1. Checks if a previous installation state file exists (`.metanorma-setup-state.json`)
+1. Checks if a previous installation state file exists (stored in `RUNNER_TEMP`, outside your workspace)
 2. Compares the current configuration (version, platform, installation method) with the saved state
 3. If the configuration matches and Metanorma is available in PATH, skips the installation
 4. Without a saved state file, checks whether the requested `version` is already installed and available in PATH; if it matches, skips the installation instead of reinstalling
@@ -467,7 +486,7 @@ When the action runs, it:
 The `idempotent` output indicates whether installation was skipped:
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   id: setup-metanorma
 
 - name: Check if installation was skipped
@@ -502,7 +521,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - uses: actions-mn/setup@v3
+    - uses: actions-mn/setup@v1
       with:
         installation-method: 'gem'
 
@@ -522,7 +541,7 @@ jobs:
 
     # Alpine's musl libc is incompatible with ruby/setup-ruby
     # Use gem installation directly
-    - uses: actions-mn/setup@v3
+    - uses: actions-mn/setup@v1
       with:
         installation-method: 'gem'
 
@@ -594,7 +613,7 @@ Snap packages don't support version-specific channels like `1.14.3/stable`. Inst
 **Example:**
 
 ```yaml
-- uses: actions-mn/setup@v3
+- uses: actions-mn/setup@v1
   with:
     version: '1.13.9'
 ```

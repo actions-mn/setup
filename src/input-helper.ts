@@ -9,13 +9,14 @@ import {getInstallationMethod, detectContainer} from './container-detector.js';
 
 // Semver regex pattern for validating version input
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?(\+[a-zA-Z0-9.-]+)?$/;
+const LATEST_VERSION = 'latest';
 
 /**
- * Validate that a version string is a valid semver format
+ * Validate that a version string is a valid semver format or "latest"
  * This prevents command injection attacks when version is used in shell commands
  */
-function isValidVersion(version: string): boolean {
-  return SEMVER_REGEX.test(version);
+export function isValidVersion(version: string): boolean {
+  return version === LATEST_VERSION || SEMVER_REGEX.test(version);
 }
 
 /**
@@ -33,7 +34,7 @@ export async function getInputs(): Promise<IMetanormaSettings> {
   if (result.version && !isValidVersion(result.version)) {
     throw new Error(
       `Invalid version format '${result.version}'. ` +
-        `Version must be in semver format (e.g., 1.14.0, 1.14.0-beta.1)`
+        `Version must be in semver format (e.g., 1.14.0, 1.14.0-beta.1) or "latest"`
     );
   }
 
@@ -52,7 +53,9 @@ export async function getInputs(): Promise<IMetanormaSettings> {
   }
 
   // Chocolatey prerelease input
-  const chocoPrereleaseInput = getInput('choco-prerelase');
+  // Prefer the correctly spelled input; fall back to the legacy misspelling
+  const chocoPrereleaseInput =
+    getInput('choco-prerelease') || getInput('choco-prerelase');
   result.chocoPrerelease =
     (chocoPrereleaseInput || 'false').toUpperCase() === 'TRUE';
   debug(`chocoPrerelease = ${result.chocoPrerelease}`);

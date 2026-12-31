@@ -3,6 +3,7 @@ import {BinaryInstaller} from '../src/installers/binary-installer';
 import * as tc from '@actions/tool-cache';
 import * as fs from 'fs';
 import * as exec from '@actions/exec';
+import {restoreCache, saveCache} from '../src/cache-helper';
 import {IMetanormaSettings} from '../src/metanorma-settings';
 import {Platform} from '../src/platform-detector';
 
@@ -14,7 +15,15 @@ vi.mock('@actions/core', () => ({
   error: vi.fn(),
   addPath: vi.fn(),
   startGroup: vi.fn(),
-  endGroup: vi.fn()
+  endGroup: vi.fn(),
+  getState: vi.fn(),
+  saveState: vi.fn()
+}));
+
+// Mock cross-run cache helper
+vi.mock('../src/cache-helper', () => ({
+  restoreCache: vi.fn().mockResolvedValue(undefined),
+  saveCache: vi.fn().mockResolvedValue(true)
 }));
 
 // Mock @actions/tool-cache
@@ -100,6 +109,7 @@ describe('BinaryInstaller', () => {
 
     // Default mocks
     (tc.find as Mock).mockReturnValue('');
+    (restoreCache as Mock).mockResolvedValue(undefined);
     (tc.downloadTool as Mock).mockResolvedValue('/tmp/download/metanorma.tgz');
     (tc.extractTar as Mock).mockResolvedValue('/tmp/extracted');
     (tc.extractZip as Mock).mockResolvedValue('/tmp/extracted');
@@ -325,6 +335,72 @@ describe('BinaryInstaller', () => {
       await installer.install(mockSettings);
 
       expect(tc.extractZip).toHaveBeenCalled();
+
+      Object.defineProperty(process, 'platform', {
+        value: originalPlatform,
+        configurable: true
+      });
+      Object.defineProperty(process, 'arch', {
+        value: originalArch,
+        configurable: true
+      });
+    });
+
+    it('should install from cross-run cache without downloading', async () => {
+      (restoreCache as Mock).mockResolvedValue(
+        'metanorma-binary-darwin-arm64-1.14.4-metanorma-darwin-arm64.tgz'
+      );
+
+      const originalPlatform = process.platform;
+      const originalArch = process.arch;
+
+      Object.defineProperty(process, 'platform', {
+        value: 'darwin',
+        configurable: true
+      });
+      Object.defineProperty(process, 'arch', {
+        value: 'arm64',
+        configurable: true
+      });
+
+      await installer.install(mockSettings);
+
+      expect(restoreCache).toHaveBeenCalledWith(
+        [expect.stringContaining('metanorma/binary/1.14.4/arm64')],
+        expect.stringContaining('metanorma-binary-darwin-arm64-1.14.4')
+      );
+      expect(tc.downloadTool).not.toHaveBeenCalled();
+      expect(saveCache).not.toHaveBeenCalled();
+
+      Object.defineProperty(process, 'platform', {
+        value: originalPlatform,
+        configurable: true
+      });
+      Object.defineProperty(process, 'arch', {
+        value: originalArch,
+        configurable: true
+      });
+    });
+
+    it('should save the downloaded binary to the cross-run cache', async () => {
+      const originalPlatform = process.platform;
+      const originalArch = process.arch;
+
+      Object.defineProperty(process, 'platform', {
+        value: 'darwin',
+        configurable: true
+      });
+      Object.defineProperty(process, 'arch', {
+        value: 'arm64',
+        configurable: true
+      });
+
+      await installer.install(mockSettings);
+
+      expect(saveCache).toHaveBeenCalledWith(
+        [expect.stringContaining('metanorma/binary/1.14.4/arm64')],
+        expect.stringContaining('metanorma-binary-darwin-arm64-1.14.4')
+      );
 
       Object.defineProperty(process, 'platform', {
         value: originalPlatform,

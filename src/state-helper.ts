@@ -1,4 +1,5 @@
 import {getState, saveState, debug} from '@actions/core';
+import {existsSync, rmSync} from 'fs';
 
 /**
  * Indicates whether the POST action is running
@@ -31,6 +32,32 @@ export function saveTempFiles(files: string[]): void {
  */
 export function clearTempFiles(): void {
   saveState('tempFiles', '[]');
+}
+
+/**
+ * Remove the temporary files recorded in action state (used by the post
+ * action, which does not share the installer instance created during main).
+ */
+export function cleanupSavedTempFiles(): void {
+  let files: string[] = [];
+  try {
+    files = JSON.parse(getState('tempFiles') || '[]');
+  } catch (error) {
+    debug(`Failed to parse saved tempFiles state: ${error}`);
+  }
+
+  for (const file of files) {
+    try {
+      if (file && existsSync(file)) {
+        rmSync(file, {recursive: true, force: true});
+        debug(`Cleaned up: ${file}`);
+      }
+    } catch (error) {
+      debug(`Failed to cleanup ${file}: ${error}`);
+    }
+  }
+
+  clearTempFiles();
 }
 
 /**

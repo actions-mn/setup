@@ -1,7 +1,7 @@
 import {promises as fs} from 'fs';
 import {debug} from '@actions/core';
-import {exec} from '@actions/exec';
 import {InstallationMethod} from './platform-detector.js';
+import {commandExists} from './command-exists.js';
 
 /**
  * Container type enumeration
@@ -160,6 +160,13 @@ export async function getInstallationMethod(
     };
   }
 
+  if (preference === InstallationMethod.Binary) {
+    return {
+      method: InstallationMethod.Binary,
+      reason: 'User explicitly requested binary (packed-mn) installation'
+    };
+  }
+
   // Auto-detect
   const containerInfo = await detectContainer();
 
@@ -184,34 +191,6 @@ async function fileExists(filePath: string): Promise<boolean> {
   try {
     await fs.access(filePath);
     return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Check if a command exists
- */
-async function commandExists(command: string): Promise<boolean> {
-  try {
-    let output = '';
-    let error = '';
-
-    const options = {
-      silent: true,
-      ignoreReturnCode: true,
-      listeners: {
-        stdout: (data: Buffer) => {
-          output += data.toString();
-        },
-        stderr: (data: Buffer) => {
-          error += data.toString();
-        }
-      }
-    };
-
-    const exitCode = await exec('command', ['-v', command], options);
-    return exitCode === 0;
   } catch {
     return false;
   }

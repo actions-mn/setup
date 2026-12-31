@@ -79,6 +79,36 @@ describe('InputHelper', () => {
     expect(result.version).toBe('1.7.1');
   });
 
+  it('should accept version "latest"', async () => {
+    vi.mocked(core.getInput).mockImplementation((name: string) => {
+      const inputs: Record<string, string> = {
+        version: 'latest',
+        'snap-channel': 'stable',
+        'installation-method': 'auto',
+        'bundler-version': '2.6.5'
+      };
+      return inputs[name] || '';
+    });
+
+    const result = await getInputs();
+
+    expect(result.version).toBe('latest');
+  });
+
+  it('should reject invalid version strings', async () => {
+    vi.mocked(core.getInput).mockImplementation((name: string) => {
+      const inputs: Record<string, string> = {
+        version: 'latest; rm -rf /',
+        'snap-channel': 'stable',
+        'installation-method': 'auto',
+        'bundler-version': '2.6.5'
+      };
+      return inputs[name] || '';
+    });
+
+    await expect(getInputs()).rejects.toThrow('Invalid version format');
+  });
+
   it('should parse snap channel input', async () => {
     vi.mocked(core.getInput).mockImplementation((name: string) => {
       const inputs: Record<string, string> = {
@@ -119,6 +149,24 @@ describe('InputHelper', () => {
         version: '',
         'snap-channel': 'stable',
         'choco-prerelase': 'true',
+        'installation-method': 'auto',
+        'bundler-version': '2.6.5',
+        gemfile: ''
+      };
+      return inputs[name] || '';
+    });
+
+    const result = await getInputs();
+
+    expect(result.chocoPrerelease).toBe(true);
+  });
+
+  it('should parse correctly spelled choco-prerelease input', async () => {
+    vi.mocked(core.getInput).mockImplementation((name: string) => {
+      const inputs: Record<string, string> = {
+        version: '',
+        'snap-channel': 'stable',
+        'choco-prerelease': 'true',
         'installation-method': 'auto',
         'bundler-version': '2.6.5',
         gemfile: ''

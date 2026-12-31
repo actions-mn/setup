@@ -3,6 +3,13 @@ import * as https from 'https';
 import type {MnenvAllVersions} from '../types/mnenv-types.js';
 import * as yaml from 'js-yaml';
 
+export type VersionPlatform =
+  | 'snap'
+  | 'gemfile'
+  | 'homebrew'
+  | 'chocolatey'
+  | 'binary';
+
 /**
  * MnenvYamlFetcher fetches version data from metanorma/versions repository YAML files.
  *
@@ -16,38 +23,73 @@ export class MnenvYamlFetcher {
   private readonly RAW_BASE_URL =
     'https://raw.githubusercontent.com/metanorma/versions/main/data';
   private readonly TIMEOUT_MS = 30 * 1000; // 30 seconds
+  private readonly platformCache = new Map<VersionPlatform, unknown>();
+
+  /**
+   * Fetch version data for a single platform YAML file.
+   * Results are cached for the lifetime of the fetcher instance.
+   * Returns null if fetching or parsing fails.
+   */
+  async fetchPlatform(platform: VersionPlatform): Promise<any> {
+    if (this.platformCache.has(platform)) {
+      return this.platformCache.get(platform);
+    }
+
+    try {
+      const raw = await this.fetchYamlFile(`${platform}/versions.yaml`);
+      const transformed = this.transformPlatform(platform, raw);
+      this.platformCache.set(platform, transformed);
+      return transformed;
+    } catch (error) {
+      warning(`Failed to fetch ${platform} YAML version data: ${error}`);
+      return null;
+    }
+  }
+
+  private transformPlatform(platform: VersionPlatform, data: any): any {
+    switch (platform) {
+      case 'snap':
+        return this.transformSnapData(data);
+      case 'gemfile':
+        return this.transformGemfileData(data);
+      case 'homebrew':
+        return this.transformHomebrewData(data);
+      case 'chocolatey':
+        return this.transformChocolateyData(data);
+      case 'binary':
+        return this.transformBinaryData(data);
+    }
+  }
 
   /**
    * Fetch all platform version data from YAML files.
    * Returns null if fetching fails.
    */
   async fetchAllVersions(): Promise<MnenvAllVersions | null> {
-    try {
-      info('Fetching version data from YAML files...');
+    info('Fetching version data from YAML files...');
 
-      const [snapData, gemfileData, homebrewData, chocolateyData, binaryData] =
-        await Promise.all([
-          this.fetchYamlFile('snap/versions.yaml'),
-          this.fetchYamlFile('gemfile/versions.yaml'),
-          this.fetchYamlFile('homebrew/versions.yaml'),
-          this.fetchYamlFile('chocolatey/versions.yaml'),
-          this.fetchYamlFile('binary/versions.yaml')
-        ]);
+    const [snap, gemfile, homebrew, chocolatey, binary] = await Promise.all([
+      this.fetchPlatform('snap'),
+      this.fetchPlatform('gemfile'),
+      this.fetchPlatform('homebrew'),
+      this.fetchPlatform('chocolatey'),
+      this.fetchPlatform('binary')
+    ]);
 
-      const result: MnenvAllVersions = {
-        snap: this.transformSnapData(snapData),
-        gemfile: this.transformGemfileData(gemfileData),
-        homebrew: this.transformHomebrewData(homebrewData),
-        chocolatey: this.transformChocolateyData(chocolateyData),
-        binary: this.transformBinaryData(binaryData)
-      };
-
-      this.logSummary(result);
-      return result;
-    } catch (error) {
-      warning(`Failed to fetch YAML version data: ${error}`);
+    if (!snap || !gemfile || !homebrew || !chocolatey || !binary) {
       return null;
     }
+
+    const result: MnenvAllVersions = {
+      snap,
+      gemfile,
+      homebrew,
+      chocolatey,
+      binary
+    };
+
+    this.logSummary(result);
+    return result;
   }
 
   /**

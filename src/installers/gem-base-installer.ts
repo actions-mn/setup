@@ -2,11 +2,14 @@ import type {IMetanormaSettings} from '../metanorma-settings.js';
 import {BaseInstaller} from './base-installer.js';
 import {startGroup, endGroup, info, warning, debug} from '@actions/core';
 import * as exec from '@actions/exec';
+import * as crypto from 'crypto';
 import {promises as fs} from 'fs';
+import {homedir} from 'os';
 import * as path from 'path';
 import {GemfileLocksFetcher} from '../gemfile-locks.js';
 import {Terminal} from '../terminal.js';
 import {getVersionStore} from '../version/index.js';
+import {restoreCache, saveCache} from '../cache-helper.js';
 
 /**
  * Abstract base class for gem-based installers
@@ -479,6 +482,67 @@ export abstract class GemBaseInstaller extends BaseInstaller {
   }
 
   /**
+   * Cache paths for installed gems and bundler-managed gems.
+   */
+  private getGemCachePaths(): string[] {
+    const workspaceDir = process.env.GITHUB_WORKSPACE || process.cwd();
+    const gemHome = process.env.GEM_HOME || path.join(homedir(), '.gem');
+    return [gemHome, path.join(workspaceDir, 'vendor', 'bundle')];
+  }
+
+  /**
+   * Build a cache key from Gemfile.lock (or Gemfile) content, Ruby version,
+   * bundler version and platform.
+   */
+  private async getGemCacheKey(
+    settings: IMetanormaSettings,
+    gemfilePath: string
+  ): Promise<string> {
+    const workspaceDir = process.env.GITHUB_WORKSPACE || process.cwd();
+    const lockPath = path.join(workspaceDir, 'Gemfile.lock');
+
+    let fingerprint = '';
+    try {
+      if (await this.fileExists(lockPath)) {
+        fingerprint = await fs.readFile(lockPath, 'utf-8');
+      }
+    } catch {
+      // fall through to Gemfile fingerprint
+    }
+    if (!fingerprint) {
+      try {
+        fingerprint = await fs.readFile(gemfilePath, 'utf-8');
+      } catch {
+        fingerprint = settings.version || 'latest';
+      }
+    }
+
+    const hash = crypto
+      .createHash('sha256')
+      .update(fingerprint)
+      .digest('hex')
+      .slice(0, 16);
+
+    let rubyVersion = 'unknown';
+    try {
+      const {output} = await this.execCommandOutput('ruby', ['--version'], {
+        silent: true,
+        ignoreReturnCode: true
+      });
+      rubyVersion =
+        output
+          .trim()
+          .replace(/[^0-9A-Za-z._-]+/g, '_')
+          .slice(0, 40) || 'unknown';
+    } catch {
+      // keep unknown
+    }
+
+    const bundlerVersion = settings.bundlerVersion || '2.6.5';
+    return `metanorma-gems-${process.platform}-${process.arch}-ruby-${rubyVersion}-bundler-${bundlerVersion}-${hash}`;
+  }
+
+  /**
    * Install gems based on version setting
    * - version: 'latest' → bundle update
    * - bundle-update: true → bundle update --except metanorma-cli (preserves version)
@@ -489,6 +553,10 @@ export abstract class GemBaseInstaller extends BaseInstaller {
     settings: IMetanormaSettings,
     gemfilePath: string
   ): Promise<void> {
+    const cachePaths = this.getGemCachePaths();
+    const cacheKey = await this.getGemCacheKey(settings, gemfilePath);
+    await restoreCache(cachePaths, cacheKey);
+
     if (settings.bundleUpdate) {
       this.terminal.info(
         'Running bundle update (keeping metanorma-cli version pinned)...'
@@ -511,6 +579,8 @@ export abstract class GemBaseInstaller extends BaseInstaller {
       );
       await this.bundleInstall();
     }
+
+    await saveCache(cachePaths, cacheKey);
   }
 
   /**

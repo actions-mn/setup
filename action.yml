@@ -11,15 +11,19 @@ inputs:
   snap-channel:
     description: 'Snapcraft channel, more details https://snapcraft.io/docs/channels'
     default: 'stable'
+  choco-prerelease:
+    description: Allow prereleases for chocolatey packages
+    default: ''
   choco-prerelase:
-    description: Allow prerelases for chocolatey packages
+    description: 'Deprecated misspelled alias for choco-prerelease (kept for backward compatibility)'
     default: ''
   installation-method:
     description: |
-      Installation method: 'auto' (default), 'native', 'gem'
+      Installation method: 'auto' (default), 'native', 'gem', 'binary'
       - auto: Auto-detect based on environment
       - native: Force native package manager (brew/snap/choco)
       - gem: Install via bundle (requires Ruby setup first)
+      - binary: Install pre-built packed-mn binary from GitHub releases
     default: 'auto'
   gemfile:
     description: 'Path to custom Gemfile for gem-based installation'
@@ -40,7 +44,7 @@ inputs:
     description: 'Space-separated list of extra flavor gems to install (e.g., "bsi nist ribose")'
     default: ''
   github-packages-token:
-    description: 'GitHub token to access private packages at rubygems.pkg.github.com/metanorma (required for bsi, nist flavors)'
+    description: 'GitHub token to access private packages at rubygems.pkg.github.com/metanorma (required for bsi, nist, plateau flavors)'
     default: ''
 outputs:
   version:
