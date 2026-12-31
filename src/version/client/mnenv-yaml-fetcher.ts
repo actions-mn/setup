@@ -4,11 +4,7 @@ import type {MnenvAllVersions} from '../types/mnenv-types.js';
 import * as yaml from 'js-yaml';
 
 export type VersionPlatform =
-  | 'snap'
-  | 'gemfile'
-  | 'homebrew'
-  | 'chocolatey'
-  | 'binary';
+  'snap' | 'gemfile' | 'homebrew' | 'chocolatey' | 'binary';
 
 /**
  * MnenvYamlFetcher fetches version data from metanorma/versions repository YAML files.
